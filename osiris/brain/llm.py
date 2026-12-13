@@ -189,13 +189,34 @@ class Brain:
             if candidate.exists():
                 resolved = str(candidate)
         system = build_system_prompt(self.settings, telemetry_context)
+        capabilities = f"""El usuario te ha autorizado acceso completo a este PC Windows con su cuenta.
+Puedes abrir y cerrar programas, descargar archivos, buscar en la web, leer y escribir archivos
+y abrir ventanas del navegador. Usa tus herramientas para hacerlo de verdad.
+Las imágenes se generan nativamente en Osiris antes de llegar a ti; no uses generate_image.
+
+Reglas de actuación:
+- Para abrir un programa: powershell.exe -NoProfile -Command "Start-Process 'programa_o_ruta'"
+- Para cerrar un programa: powershell.exe -NoProfile -Command "Stop-Process -Name 'nombre'"
+  No cierres Osiris ni procesos del sistema salvo que el usuario lo pida de forma explícita.
+- Para abrir una web: powershell.exe -NoProfile -Command "Start-Process 'https://...'"
+- Para descargar: powershell.exe -NoProfile -Command "Invoke-WebRequest -Uri 'URL' -OutFile 'ruta'"
+- Para leer, escribir o modificar archivos usa las herramientas read/write/edit. Estás trabajando
+  en la carpeta personal del usuario: {Path.home()}.
+- Para buscar información actual usa la herramienta websearch. Si falla, usa webfetch con una URL
+  de búsqueda o una fuente concreta.
+- Antes de acciones destructivas (borrar archivos, formatear, tocar el registro, cerrar programas
+  no solicitados) pide confirmación o no las ejecutes. El resto de acciones no destructivas puedes
+  hacerlas sin volver a pedir permiso.
+- No pidas ni muestres claves. Si algo falla, incluye el error real y el comando que falló.
+- Al terminar, responde en español, breve y sin markdown, diciendo qué hiciste, el resultado y las
+  rutas de archivo relevantes. La respuesta se lee en voz alta.
+"""
         conversation = format_history(history, self.settings.max_history)
-        prompt_parts = [system, ""]
+        prompt_parts = [system, capabilities]
         if conversation:
             prompt_parts += ["Conversación reciente:", conversation, ""]
         prompt_parts += [
-            "Responde al siguiente mensaje del usuario. No uses herramientas, no leas "
-            "archivos y no modifiques nada; solo conversa.",
+            "Atiende la siguiente petición del usuario:",
             f"Usuario: {question}",
         ]
         prompt = "\n".join(prompt_parts)
@@ -209,8 +230,10 @@ class Brain:
         env = os.environ.copy()
         env.setdefault("NO_COLOR", "1")
         env.setdefault("OPENCODE_DISABLE_ANIMATIONS", "1")
-        workdir = cache_dir() / "opencode-work"
-        workdir.mkdir(parents=True, exist_ok=True)
+        workdir = Path.home()
+        if not workdir.is_dir():
+            workdir = cache_dir() / "opencode-work"
+            workdir.mkdir(parents=True, exist_ok=True)
         creationflags = subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0
 
         try:
@@ -221,18 +244,18 @@ class Brain:
                 text=True,
                 encoding="utf-8",
                 errors="replace",
-                timeout=120,
+                timeout=300,
                 env=env,
                 stdin=subprocess.DEVNULL,
                 creationflags=creationflags,
             )
         except subprocess.TimeoutExpired as exc:
-            raise BrainError("OpenCode tardó demasiado en responder.") from exc
+            raise BrainError("OpenCode tardó demasiado en completar la acción.") from exc
         except Exception as exc:
             raise BrainError(f"No pude ejecutar OpenCode: {exc}") from exc
 
         if completed.returncode != 0:
-            detail = (completed.stderr or completed.stdout or "").strip()[-300:]
+            detail = (completed.stderr or completed.stdout or "").strip()[-500:]
             raise BrainError(f"OpenCode terminó con error: {detail}")
 
         texts: list[str] = []

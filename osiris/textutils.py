@@ -144,3 +144,71 @@ def shorten(text: str, limit: int = 300) -> str:
         return text
     cut = text[:limit].rsplit(" ", 1)[0]
     return cut + "…"
+
+
+_IMAGE_VERBS = (
+    "genera",
+    "generar",
+    "generame",
+    "genérame",
+    "crea",
+    "crear",
+    "créame",
+    "dibuja",
+    "dibujar",
+    "haz",
+    "hacer",
+    "hazme",
+    "diseña",
+    "disenar",
+    "diseñar",
+    "imagina",
+    "pinta",
+    "pintar",
+)
+_IMAGE_OBJECTS = (
+    "imagen",
+    "foto",
+    "ilustración",
+    "ilustracion",
+    "dibujo",
+    "retrato",
+    "logo",
+    "póster",
+    "poster",
+    "banner",
+    "avatar",
+    "icono",
+    "wallpaper",
+    "fondo de pantalla",
+    "arte",
+)
+_IMAGE_INTENT_RE = re.compile(
+    r"(?is)\b(?:" + "|".join(map(re.escape, _IMAGE_VERBS)) + r")\b"
+    r".{0,45}?\b(?:" + "|".join(map(re.escape, _IMAGE_OBJECTS)) + r")\b"
+)
+
+
+def extract_image_prompt(text: str) -> str | None:
+    """Detecta «genera/crea/dibuja una imagen de...» y devuelve la descripción."""
+    original = re.sub(r"(?i)^\s*(?:osiris|ósis|osis)\s*[,;:.-]?\s*", "", (text or "").strip())
+    original = re.sub(r"^\s*[¿¡?]+\s*", "", original)
+    original = re.sub(r"(?i)^(?:me\s+)?(?:puedes|podrías|podrias)\s+", "", original)
+    if not original or not _IMAGE_INTENT_RE.search(original):
+        return None
+    cleaned = re.sub(
+        r"(?is)^\s*(?:por favor\s+)?(?:"
+        + "|".join(map(re.escape, _IMAGE_VERBS))
+        + r")\s+",
+        "",
+        original,
+    )
+    cleaned = re.sub(
+        r"(?is)^(?:una\s+|un\s+|el\s+|la\s+)?(?:"
+        + "|".join(map(re.escape, _IMAGE_OBJECTS))
+        + r")\s+(?:de\s+|del\s+|de\s+la\s+|de\s+los\s+|sobre\s+|con\s+)",
+        "",
+        cleaned,
+    )
+    cleaned = cleaned.strip(" .,:;!?¿¡\"'")
+    return cleaned or original.strip()

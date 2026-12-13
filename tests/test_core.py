@@ -10,6 +10,7 @@ from osiris.textutils import (
     chunk_text,
     clean_for_speech,
     contains_wake,
+    extract_image_prompt,
     normalize_text,
     strip_wake,
 )
@@ -45,6 +46,14 @@ def test_strip_wake():
     assert "qué" in result.lower() and "hora" in result.lower()
     assert strip_wake("oye Osiris dime un chiste").lower() == "dime un chiste"
     assert strip_wake("Osiris") == ""
+
+
+def test_extract_image_prompt():
+    assert extract_image_prompt("Osiris, genera una imagen de un gato astronauta") == "un gato astronauta"
+    assert extract_image_prompt("hazme un dibujo de un coche rojo") == "un coche rojo"
+    assert extract_image_prompt("¿Puedes generar una imagen de una ciudad futurista?") == "una ciudad futurista"
+    assert extract_image_prompt("crea un logo para mi canal") == "un logo para mi canal"
+    assert extract_image_prompt("busca una imagen de gatos") is None
 
 
 def test_chunk_text_respects_limit():

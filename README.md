@@ -51,7 +51,11 @@ respuesta en pantalla.
 - **Micrófono y salida de audio seleccionables**, incluido el predeterminado de
   Windows y todas las APIs de audio.
 - **Cerebro elegible**: Google Gemini (entiende el audio de la pregunta) u
-  OpenCode CLI (local, usando la transcripción).
+  OpenCode CLI (puede controlar el equipo, buscar y usar herramientas).
+- **Control del equipo con OpenCode**: abre y cierra programas, descarga
+  archivos, busca en la web, lee/escribe archivos y abre ventanas del navegador.
+- **Imágenes propias**: genera ilustraciones con Pollinations, las guarda en
+  `Pictures\Osiris` y las abre en el visor.
 - **Segundo plano**: se oculta en la bandeja, arranca con Windows y permanece
   oculto hasta que lo llames por su nombre.
 - **Actualizaciones automáticas** desde GitHub Releases para todos tus amigos.
@@ -134,6 +138,39 @@ cambiar velocidad/tono o escribir el identificador de cualquier voz de Edge.
 
 ---
 
+## Control del equipo por voz
+
+Con **OpenCode** como cerebro, Osiris puede ejecutar acciones reales en el
+equipo, no solo conversar. Ejemplos que puedes decir:
+
+- «Osiris, abre Notepad» / «cierra Notepad».
+- «Osiris, abre YouTube en el navegador».
+- «Osiris, descarga esta imagen en Descargas» (dándole la URL).
+- «Osiris, busca las últimas noticias de tecnología y resúmeme las tres primeras».
+- «Osiris, lee el archivo C:\...\notas.txt y hazme un resumen».
+- «Osiris, crea una carpeta llamada Proyectos en el Escritorio».
+- «Osiris, genera una imagen de un gato astronauta y ábrela».
+
+La búsqueda web usa el proveedor que OpenCode tenga conectado (en esta
+instalación se comprobó con **Firecrawl**). Las imágenes usan **Pollinations**
+(modelo Flux), son gratuitas y no necesitan clave, pero el servicio limita a una
+imagen cada 45 segundos.
+
+### Acceso y seguridad
+
+Osiris ejecuta estas acciones con **tu cuenta de Windows**, sin elevar a
+administrador ni saltarse UAC. El prompt del agente le pide no borrar archivos
+ni cerrar procesos sin que lo pidas y confirmar lo que hizo, pero **no es una
+caja fuerte**: cualquiera que diga «Osiris» cerca del micrófono puede darle
+órdenes. Úsalo en un equipo de confianza y revisa lo que hace. Puedes cerrar
+Osiris desde la bandeja o quitar el inicio automático en Ajustes.
+
+La configuración de permisos de OpenCode está en
+`C:\Users\<usuario>\.config\opencode\opencode.json`. Osiris usa el agente
+predeterminado de OpenCode con acceso a shell, archivos, búsqueda y navegador.
+
+---
+
 ## Telemetría
 
 Osiris lee sensores reales, sin instalar nada:
@@ -174,11 +211,17 @@ Osiris se activa.
 
 ### OpenCode
 
-- Osiris ejecuta `opencode run` en un directorio temporal vacío, con la
-  conversación como texto y la instrucción de no usar herramientas.
+- Osiris ejecuta `opencode run` en tu carpeta personal (`~`) para que pueda
+  abrir, leer y escribir archivos reales. Tiene acceso completo con tu usuario.
+- Puede usar `shell` para abrir/cerrar programas y navegar, `read`/`write` para
+  archivos, `webfetch`/`websearch` para internet y el helper nativo de imágenes.
 - Instala OpenCode y ejecuta `opencode auth login` una vez.
-- No necesita clave de Google, pero la transcripción local debe acertar la
-  pregunta. Para preguntas complejas, Gemini suele ser mejor.
+- La búsqueda web requiere un proveedor de OpenCode; en esta instalación se
+  usa Firecrawl. Si no tienes ninguno, configura uno en OpenCode o usa Gemini
+  para las preguntas que no necesiten buscar.
+- Las imágenes no usan `generate_image` de OpenCode: Osiris las genera con
+  Pollinations y las abre. Así no dependen del saldo de modelos de imagen de
+  OpenCode.
 - Puedes indicar un modelo concreto en `provider/modelo`; vacío usa el
   predeterminado de OpenCode.
 
@@ -216,8 +259,10 @@ Opciones de **Ajustes → General**:
   (CPU, GPU, RAM y sensores disponibles) para que pueda responder cosas como
   «¿cómo está mi PC?». La síntesis de voz se envía a Microsoft Edge o Fish Audio
   según la voz elegida. El historial vive en memoria y se borra al cerrar.
-- Si quieres uso completamente local, elige OpenCode + voces SAPI de Windows:
-  no sale audio ni texto de tu equipo (salvo lo que haga tu modelo de OpenCode).
+- Con OpenCode, las herramientas pueden leer/escribir archivos y ejecutar
+  comandos en tu nombre. Las búsquedas web pasan por el proveedor de OpenCode
+  (Firecrawl en esta instalación). Las imágenes se envían a Pollinations.
+- Si quieres respuestas sin control del equipo, usa Gemini en Ajustes → Cerebro.
 - No compartas tu `settings.json` ni tus claves.
 
 ---
@@ -314,6 +359,11 @@ Si quieres publicar una release sin tocar la versión, puedes lanzar el workflow
 ## Limitaciones
 
 - Windows no da temperatura de CPU sin un monitor de hardware; ver arriba.
+- La generación de imágenes con Pollinations es gratis pero está limitada a una
+  imagen cada 45 segundos; si se alcanza el límite, espera y vuelve a pedirla.
+- OpenCode puede hacer cambios reales (abrir/cerrar programas, archivos,
+  descargas). No hay una confirmación de voz obligatoria: es acceso completo con
+  tu usuario. Revisa el README y usa un equipo de confianza.
 - Edge TTS y Fish Audio son servicios de terceros: pueden cambiar, limitar el
   uso o requerir internet/créditos.
 - El reconocimiento local pequeño es rápido, pero confunde palabras. Gemini
@@ -337,6 +387,9 @@ Si quieres publicar una release sin tocar la versión, puedes lanzar el workflow
 | No se oye la respuesta | Ajustes → Audio → salida correcta y **Probar voz**. Revisa que no esté silenciado en la bandeja. |
 | La voz de Teto real falla | Revisa la API key y los créditos de Fish Audio; si falla, Osiris usa la aproximada. |
 | No encuentra OpenCode | Instala OpenCode, ejecuta `opencode auth login` y comprueba que `opencode --version` funciona en PowerShell. |
+| Quiero controlar el equipo | Elige OpenCode como cerebro. Gemini solo conversa y escucha audio; no ejecuta acciones. |
+| No genera imágenes | Pollinations limita a 1 imagen cada 45 s. Espera y reintenta; se guardan en `Pictures\Osiris`. |
+| La búsqueda falla | Configura un proveedor de búsqueda en OpenCode (Tavily, Exa, Firecrawl…) o usa Gemini para esa pregunta. |
 | Temperatura de CPU N/D | Es normal en Windows. Ejecuta LibreHardwareMonitor con el servidor web activo (puerto 8085) para habilitarla. |
 | SmartScreen bloquea el `.exe` | Más información → Ejecutar de todas formas. El código es abierto; puedes compilarlo tú mismo. |
 | La actualización no se aplica | Instala Osiris en una carpeta con permisos de escritura (Escritorio, Documentos, `%LOCALAPPDATA%`). |

@@ -13,6 +13,8 @@ from .brain.llm import AskResult, Brain, BrainError
 from .config import Settings, save_settings
 from .logging_setup import setup_logging
 from .telemetry import TelemetryMonitor, TelemetrySnapshot
+from .textutils import extract_image_prompt
+from .tools import generate_image_pollinations
 
 log = setup_logging()
 
@@ -66,6 +68,8 @@ class AssistantController(QObject):
     _brain_error = Signal(int, str)
     _tts_ok = Signal(int, object)
     _tts_error = Signal(int, str)
+    _image_ok = Signal(int, str)
+    _image_error = Signal(int, str)
 
     def __init__(self, settings: Settings, hud, parent: QObject | None = None) -> None:
         super().__init__(parent)
@@ -96,6 +100,8 @@ class AssistantController(QObject):
         self._brain_error.connect(self._on_brain_error)
         self._tts_ok.connect(self._on_tts_ok)
         self._tts_error.connect(self._on_tts_error)
+        self._image_ok.connect(self._on_image_ok)
+        self._image_error.connect(self._on_image_error)
 
         self.hud.mic_requested.connect(self.listen_now)
         self.hud.new_conversation_requested.connect(self.clear_conversation)
@@ -254,6 +260,10 @@ class AssistantController(QObject):
         display = (text or "").strip()
         self.hud.add_message("user", display)
         self._set_state("thinking", "Consultando los sistemas…")
+        image_prompt = extract_image_prompt(display)
+        if image_prompt:
+            self._start_image(display, image_prompt)
+            return
         self._start_brain(text.strip(), wav, display)
 
     def listen_now(self) -> None:
@@ -374,6 +384,49 @@ class AssistantController(QObject):
         self._show_error(f"No pude generar la voz: {message}")
         self._play_chime("error")
 
+    # ----------------------------------------------------------------- Imagen
+    def _start_image(self, text: str, prompt: str) -> None:
+        self._generation += 1
+        generation = self._generation
+        self._pending_user_text = text or "(imagen)"
+        self._set_state("thinking", "Generando imagen…")
+
+        def run():
+            try:
+                path = generate_image_pollinations(prompt)
+            except Exception as exc:
+                if generation == self._generation:
+                    self._image_error.emit(generation, str(exc))
+                return
+            if generation == self._generation:
+                self._image_ok.emit(generation, str(path))
+
+        threading.Thread(target=run, daemon=True, name="osiris-image").start()
+
+    def _on_image_ok(self, generation: int, path: str) -> None:
+        if generation != self._generation or self._shutting_down:
+            return
+        reply = f"Imagen generada y abierta: {path}"
+        self.hud.add_message("assistant", reply)
+        user_text = self._pending_user_text or "(imagen)"
+        self.history.append({"role": "user", "text": user_text})
+        self.history.append({"role": "assistant", "text": reply})
+        max_messages = self.settings.max_history * 2
+        self.history = self.history[-max_messages:]
+        spoken = "Listo. Generé la imagen y la abrí en tu visor."
+        if self.settings.mute_tts:
+            self._set_state("idle")
+            self._play_chime("done")
+            self.wake.resume()
+            return
+        self._set_state("speaking", "Mostrando imagen…")
+        self._start_tts(spoken, generation)
+
+    def _on_image_error(self, generation: int, message: str) -> None:
+        if generation != self._generation:
+            return
+        self._show_error(f"No pude generar la imagen: {message}")
+
     def _on_player_finished(self) -> None:
         if self._player_ctx == "speech":
             self._player_ctx = None
@@ -403,6 +456,10 @@ class AssistantController(QObject):
         self.hud.show_hud()
         self.hud.add_message("user", text)
         self._set_state("thinking", "Consultando los sistemas…")
+        image_prompt = extract_image_prompt(text)
+        if image_prompt:
+            self._start_image(text, image_prompt)
+            return
         self._start_brain(text, None, text)
 
     # ---------------------------------------------------------------- Settings
