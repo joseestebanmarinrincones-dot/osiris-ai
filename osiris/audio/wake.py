@@ -25,6 +25,9 @@ from . import devices
 log = setup_logging()
 
 TARGET_RATE = 16000
+DEFAULT_END_SILENCE_MS = 2600
+MAX_QUESTION_SECONDS = 20.0
+MAX_QUESTION_BYTES = TARGET_RATE * 2 * int(MAX_QUESTION_SECONDS)
 
 
 @dataclass(frozen=True)
@@ -281,6 +284,10 @@ class WakeEngine(QObject):
                 channels,
             )
             self._emit_status("En espera")
+            end_silence = max(
+                1.2,
+                min(6.0, (self.settings.end_silence_ms or DEFAULT_END_SILENCE_MS) / 1000.0),
+            )
             noise_floor = 0.006
             calibrated: list[float] = []
             state = "idle"
@@ -345,8 +352,8 @@ class WakeEngine(QObject):
                             pre_roll = pre_roll[-TARGET_RATE:]
                     else:
                         question_pcm.extend(payload)
-                        if len(question_pcm) > TARGET_RATE * 13:
-                            del question_pcm[: len(question_pcm) - TARGET_RATE * 13]
+                        if len(question_pcm) > MAX_QUESTION_BYTES:
+                            del question_pcm[: len(question_pcm) - MAX_QUESTION_BYTES]
 
                     accepted = recognizer.AcceptWaveform(payload)
                     if accepted:
@@ -374,6 +381,8 @@ class WakeEngine(QObject):
                         if new_partial != last_partial:
                             last_partial = new_partial
                             partial = new_partial
+                            if state == "listening" and new_partial:
+                                last_voice = now
 
                     if state == "idle" and partial and contains_wake(partial, self.settings.wake_word):
                         self._enter_listening()
@@ -403,19 +412,37 @@ class WakeEngine(QObject):
                     full_text = " ".join(part for part in finals + [partial] if part).strip()
                     question = strip_wake(full_text, self.settings.wake_word)
                     elapsed = now - listen_started
+                    finish = False
                     if question:
-                        if now - last_voice > 1.6 or elapsed > 10.0:
-                            self._finish_question(question, question_pcm)
-                            state = "idle"
-                            finals = []
-                            partial = ""
-                            question_pcm = bytearray()
-                            pre_roll = bytearray()
-                            last_partial = ""
-                            heard_speech = False
-                            recognizer.Reset()
-                    elif elapsed > 7.0 or (heard_speech and now - last_voice > 4.0):
-                        self._finish_question("", question_pcm)
+                        finish = (now - last_voice > end_silence) or (elapsed > MAX_QUESTION_SECONDS)
+                    elif heard_speech:
+                        # Dio al menos la palabra de activación: espera a que
+                        # termine de hablar antes de cerrar el micrófono.
+                        finish = (
+                            now - last_voice > max(6.0, end_silence + 2.0)
+                            or elapsed > MAX_QUESTION_SECONDS
+                        )
+                    else:
+                        finish = elapsed > 7.0
+                    if finish:
+                        # Vosk puede tener la última frase en un resultado
+                        # parcial. Forzamos su cierre para no comernos el final.
+                        try:
+                            tail = str(
+                                json.loads(recognizer.FinalResult()).get("text", "")
+                            ).strip()
+                        except Exception:
+                            tail = ""
+                        if tail:
+                            final_text = " ".join(
+                                part for part in finals + [tail] if part
+                            ).strip()
+                        else:
+                            final_text = " ".join(
+                                part for part in finals + [partial] if part
+                            ).strip()
+                        final_question = strip_wake(final_text, self.settings.wake_word)
+                        self._finish_question(final_question, question_pcm)
                         state = "idle"
                         finals = []
                         partial = ""
@@ -453,8 +480,8 @@ class WakeEngine(QObject):
 
     def _finish_question(self, question: str, pcm: bytearray) -> None:
         data = bytes(pcm)
-        if len(data) > TARGET_RATE * 2 * 13:
-            data = data[-TARGET_RATE * 2 * 13 :]
+        if len(data) > MAX_QUESTION_BYTES:
+            data = data[-MAX_QUESTION_BYTES:]
         wav = _wav_bytes(data)
         self._last_question = (question, wav)
         self.listening_changed.emit(False)

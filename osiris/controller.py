@@ -425,6 +425,7 @@ class AssistantController(QObject):
                 old.input_device_name != new_settings.input_device_name,
                 old.stt_model != new_settings.stt_model,
                 old.wake_word != new_settings.wake_word,
+                old.end_silence_ms != new_settings.end_silence_ms,
             )
         )
         if wake_changed:

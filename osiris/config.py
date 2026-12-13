@@ -30,6 +30,7 @@ class Settings:
     output_device_name: str = ""
     show_all_audio_apis: bool = False
     stt_model: str = "small"  # small | full
+    end_silence_ms: int = 2600
 
     # Voz
     tts_engine: str = "auto"  # auto | fish | edge | sapi
@@ -80,6 +81,7 @@ class Settings:
             self.llm_provider = "gemini"
         if self.stt_model not in {"small", "full"}:
             self.stt_model = "small"
+        self.end_silence_ms = max(1200, min(6000, int(self.end_silence_ms or 2600)))
         if self.fish_latency not in {"low", "balanced", "normal"}:
             self.fish_latency = "balanced"
         if self.fish_tts_model not in {"s3-pro-free", "s3-pro"}:

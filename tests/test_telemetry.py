@@ -93,3 +93,10 @@ def test_settings_defaults_sane():
     assert settings.wake_word == "osiris"
     assert settings.effective_tts_engine() in {"edge", "fish"}
     assert settings.max_history >= 1
+    assert settings.end_silence_ms == 2600
+    settings.end_silence_ms = 100
+    settings.validate()
+    assert settings.end_silence_ms == 1200
+    settings.end_silence_ms = 99999
+    settings.validate()
+    assert settings.end_silence_ms == 6000

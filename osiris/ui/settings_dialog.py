@@ -176,10 +176,12 @@ class SettingsDialog(QDialog):
         self.stt_combo.addItem("Rápida · 40 MB (recomendada)", "small")
         self.stt_combo.addItem("Precisa · 1,4 GB (mejor transcripción local)", "full")
         wake_form.addRow("Modelo de reconocimiento", self.stt_combo)
+        self.pause_slider, pause_row = self._slider_row(1200, 5000, 2600, " ms", signed=False)
+        wake_form.addRow("Pausa antes de responder", pause_row)
         hint = QLabel(
-            "El micrófono queda escuchando en segundo plano solo para detectar la palabra de "
-            "activación. Con Gemini, la pregunta se envía también como audio para entenderla "
-            "mejor; con OpenCode se usa la transcripción local."
+            "Cuánto silencio espera después de hablar antes de cerrar el micrófono. "
+            "Súbelo si haces pausas largas; la pregunta puede durar hasta 20 s. "
+            "El modelo Precisa tarda más en cargar pero transcribe mejor."
         )
         hint.setObjectName("SectionHint")
         hint.setWordWrap(True)
@@ -625,6 +627,7 @@ class SettingsDialog(QDialog):
         self._select_device(self.output_combo, self._saved_device("output"))
         idx = self.stt_combo.findData(settings.stt_model)
         self.stt_combo.setCurrentIndex(max(0, idx))
+        self.pause_slider.setValue(settings.end_silence_ms)
 
         idx = self.tts_engine.findData(settings.tts_engine)
         self.tts_engine.setCurrentIndex(max(0, idx))
@@ -836,6 +839,7 @@ class SettingsDialog(QDialog):
         data.show_all_audio_apis = self.show_all_apis.isChecked()
         data.wake_word = self.wake_word.text().strip().lower() or "osiris"
         data.stt_model = self.stt_combo.currentData() or "small"
+        data.end_silence_ms = self.pause_slider.value()
         data.tts_engine = self.tts_engine.currentData() or "auto"
         data.fish_api_key = self.fish_key.text().strip()
         data.fish_model = self.fish_model.text().strip() or DEFAULT_FISH_MODEL

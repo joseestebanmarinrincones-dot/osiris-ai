@@ -31,7 +31,8 @@ respuesta en pantalla.
 ## Qué hace
 
 - **Palabra de activación configurable** (`osiris` por defecto), reconocimiento
-  local con Vosk y captura de la pregunta.
+  local con Vosk, captura de la pregunta y espera de 2,6 s de silencio
+  (ajustable) para no cortar frases. Acepta preguntas de hasta 20 segundos.
 - **Interfaz HUD animada** con reactor, anillos, ondas de voz, registro de
   misión y bandeja del sistema.
 - **Telemetría en vivo** que se ilumina al activarse:
@@ -332,6 +333,7 @@ Si quieres publicar una release sin tocar la versión, puedes lanzar el workflow
 | --- | --- |
 | No responde a «Osiris» | Ajustes → Audio: elige el micrófono correcto. Comprueba el nivel en la onda al hablar. Revisa Privacidad del micrófono en Windows. |
 | Entiende mal la pregunta | Usa Gemini (escucha el audio) o el modelo «preciso» de Vosk; habla más cerca del micrófono. |
+| Corta las frases al hablar | Sube **Ajustes → Audio → Pausa antes de responder** a 3.000–5.000 ms si haces pausas largas. Para mayor precisión local, elige el modelo «preciso». |
 | No se oye la respuesta | Ajustes → Audio → salida correcta y **Probar voz**. Revisa que no esté silenciado en la bandeja. |
 | La voz de Teto real falla | Revisa la API key y los créditos de Fish Audio; si falla, Osiris usa la aproximada. |
 | No encuentra OpenCode | Instala OpenCode, ejecuta `opencode auth login` y comprueba que `opencode --version` funciona en PowerShell. |
