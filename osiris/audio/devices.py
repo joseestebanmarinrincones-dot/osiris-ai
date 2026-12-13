@@ -162,10 +162,16 @@ def resolve_device(index: int | None, name: str, kind: str) -> int | None:
         return None
     try:
         info = sd.query_devices(index)
-        if kind == "input" and int(info.get("max_input_channels", 0)) > 0:
-            return index
-        if kind == "output" and int(info.get("max_output_channels", 0)) > 0:
-            return index
+        has_channels = (
+            int(info.get("max_input_channels", 0)) > 0
+            if kind == "input"
+            else int(info.get("max_output_channels", 0)) > 0
+        )
+        if has_channels:
+            actual_name = str(info.get("name", "")).strip().lower()
+            wanted = (name or "").strip().lower()
+            if not wanted or wanted in actual_name or actual_name in wanted:
+                return index
     except Exception:
         pass
     match = find_by_name(name, kind)
