@@ -596,6 +596,7 @@ class ChatView(QScrollArea):
         self._layout.addStretch(1)
         self.setWidget(self._inner)
         self._messages: list[QWidget] = []
+        self.assistant_name = "OSIRIS"
 
     def add_message(self, role: str, text: str) -> None:
         role = role.lower()
@@ -633,7 +634,7 @@ class ChatView(QScrollArea):
         b_layout = QVBoxLayout(bubble)
         b_layout.setContentsMargins(12, 7, 12, 8)
         b_layout.setSpacing(2)
-        meta = QLabel(("TÚ" if is_user else "OSIRIS") + "   ·   " + datetime.now().strftime("%H:%M"))
+        meta = QLabel(("TÚ" if is_user else self.assistant_name) + "   ·   " + datetime.now().strftime("%H:%M"))
         meta.setFont(theme.spaced_font(7.5, QFont.Weight.DemiBold, 1.6, "Bahnschrift"))
         meta.setStyleSheet(f"color: {theme.CYAN if not is_user else theme.AMBER}; background: transparent;")
         b_layout.addWidget(meta)

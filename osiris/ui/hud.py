@@ -341,6 +341,7 @@ class HudWindow(QWidget):
         right.addLayout(chat_head)
 
         self.chat = ChatView()
+        self.chat.assistant_name = (self.settings.assistant_name or "Osiris").upper()
         self.chat.setMinimumHeight(175)
         self.chat.setStyleSheet(
             "QScrollArea { background: rgba(3, 12, 19, 110); border: 1px solid rgba(40, 110, 130, 45); "
@@ -511,6 +512,7 @@ class HudWindow(QWidget):
     def update_settings(self, settings: Settings) -> None:
         self.settings = settings
         self.title_label.setText((settings.assistant_name or "OSIRIS").upper())
+        self.chat.assistant_name = (settings.assistant_name or "OSIRIS").upper()
         if self._state == "idle":
             self.hint_label.setText(self._hint_for_state("idle"))
         self.set_always_on_top(settings.always_on_top)

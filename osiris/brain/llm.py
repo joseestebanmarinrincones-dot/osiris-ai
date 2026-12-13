@@ -184,6 +184,10 @@ class Brain:
                 "No encontré OpenCode. Instálalo y ejecuta 'opencode auth login', "
                 "o cambia a Gemini en Ajustes."
             )
+        if resolved.lower().endswith((".cmd", ".bat")):
+            candidate = Path(resolved).parent / "node_modules" / "@opencode" / "cli" / "bin" / "opencode.exe"
+            if candidate.exists():
+                resolved = str(candidate)
         system = build_system_prompt(self.settings, telemetry_context)
         conversation = format_history(history, self.settings.max_history)
         prompt_parts = [system, ""]
