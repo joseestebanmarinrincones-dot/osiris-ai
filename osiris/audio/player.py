@@ -108,6 +108,7 @@ class AudioPlayer(QObject):
     finished = Signal()
     failed = Signal(str)
     started = Signal()
+    warning = Signal(str)
 
     def __init__(self, parent: QObject | None = None) -> None:
         super().__init__(parent)
@@ -147,68 +148,143 @@ class AudioPlayer(QObject):
         self.play(_chime(name), device_index)
 
     def _play_worker(self, clip: AudioClip, device_index: int | None, stop: threading.Event) -> None:
-        try:
-            samples = np.asarray(clip.samples, dtype=np.float32)
-            if samples.ndim == 1:
-                samples = samples.reshape(-1, 1)
-            if len(samples) == 0:
-                self.finished.emit()
-                return
-            channels = devices.output_channels(device_index)
-            if channels == 2 and samples.shape[1] == 1:
-                samples = np.repeat(samples, 2, axis=1)
-            elif channels == 1 and samples.shape[1] > 1:
-                samples = samples.mean(axis=1, keepdims=True)
-            self.started.emit()
-            with sd.OutputStream(
-                device=device_index,
-                samplerate=clip.samplerate,
-                channels=channels,
-                dtype="float32",
-            ) as stream:
-                with self._lock:
-                    self._stream = stream
-                block = 1024
-                for start in range(0, len(samples), block):
-                    if stop.is_set():
-                        break
-                    stream.write(samples[start : start + block])
-                try:
-                    stream.stop()
-                except Exception:
-                    pass
-            with self._lock:
-                self._stream = None
+        last_error: Exception | None = None
+        attempts = _output_attempts(clip, device_index)
+        warned_fallback = False
+        for device, rate, channels in attempts:
             if stop.is_set():
                 return
-            self.finished.emit()
-        except Exception as exc:
-            with self._lock:
-                self._stream = None
-            if not stop.is_set():
-                self.failed.emit(f"No pude reproducir el audio: {exc}")
-        finally:
-            with self._lock:
-                self._stream = None
+            if device_index is not None and device is None and not warned_fallback:
+                warned_fallback = True
+                self.warning.emit(
+                    "La salida elegida no admite el formato de audio; usé la salida predeterminada."
+                )
+            try:
+                samples = _prepare_samples(clip, rate, channels)
+                with sd.OutputStream(
+                    device=device,
+                    samplerate=rate,
+                    channels=channels,
+                    dtype="float32",
+                ) as stream:
+                    with self._lock:
+                        self._stream = stream
+                    self.started.emit()
+                    block = 1024
+                    for start in range(0, len(samples), block):
+                        if stop.is_set():
+                            break
+                        stream.write(samples[start : start + block])
+                    try:
+                        stream.stop()
+                    except Exception:
+                        pass
+                with self._lock:
+                    self._stream = None
+                if stop.is_set():
+                    return
+                self.finished.emit()
+                return
+            except Exception as exc:
+                last_error = exc
+                with self._lock:
+                    self._stream = None
+                if stop.is_set():
+                    return
+        if last_error is not None:
+            self.failed.emit(f"No pude reproducir el audio: {last_error}")
+        else:
+            self.failed.emit(
+                "No encontré un formato de audio compatible con la salida seleccionada."
+            )
 
 
-def play_preview(clip: AudioClip, device_index: int | None = None, seconds: float | None = None) -> None:
-    """Reproducción simple bloqueante, para utilidades y pruebas."""
+def _device_info(device: int | None) -> dict:
+    try:
+        if device is None:
+            return dict(sd.query_devices(kind="output"))
+        return dict(sd.query_devices(device))
+    except Exception:
+        return {}
+
+
+def _output_attempts(clip: AudioClip, device_index: int | None) -> list[tuple[int | None, int, int]]:
+    """Formatos (dispositivo, frecuencia, canales) probables para la salida elegida."""
+    devices_to_try: list[int | None] = [device_index]
+    if device_index is not None:
+        devices_to_try.append(None)
+    attempts: list[tuple[int | None, int, int]] = []
+    for device in devices_to_try:
+        info = _device_info(device)
+        try:
+            default_rate = int(float(info.get("default_samplerate") or 48000))
+        except Exception:
+            default_rate = 48000
+        try:
+            max_channels = int(info.get("max_output_channels") or 2)
+        except Exception:
+            max_channels = 2
+        channel_options = []
+        for value in (min(2, max(1, max_channels)), 1):
+            if value not in channel_options:
+                channel_options.append(value)
+        rate_options = []
+        for value in (default_rate, 48000, 44100, clip.samplerate, 32000, 96000):
+            if value > 0 and value not in rate_options:
+                rate_options.append(value)
+        for channels in channel_options:
+            for rate in rate_options:
+                try:
+                    sd.check_output_settings(
+                        device=device,
+                        samplerate=rate,
+                        channels=channels,
+                        dtype="float32",
+                    )
+                except Exception:
+                    continue
+                candidate = (device, rate, channels)
+                if candidate not in attempts:
+                    attempts.append(candidate)
+    return attempts
+
+
+def _prepare_samples(clip: AudioClip, rate: int, channels: int) -> np.ndarray:
     samples = np.asarray(clip.samples, dtype=np.float32)
     if samples.ndim == 1:
         samples = samples.reshape(-1, 1)
-    if seconds:
-        samples = samples[: int(seconds * clip.samplerate)]
-    channels = devices.output_channels(device_index)
+    if clip.samplerate != rate:
+        samples = resample_float(samples, clip.samplerate, rate)
     if channels == 2 and samples.shape[1] == 1:
         samples = np.repeat(samples, 2, axis=1)
     elif channels == 1 and samples.shape[1] > 1:
         samples = samples.mean(axis=1, keepdims=True)
-    with sd.OutputStream(
-        device=device_index,
-        samplerate=clip.samplerate,
-        channels=channels,
-        dtype="float32",
-    ) as stream:
-        stream.write(samples)
-    time.sleep(0.02)
+    return samples
+
+
+def play_preview(clip: AudioClip, device_index: int | None = None, seconds: float | None = None) -> None:
+    """Reproducción simple bloqueante, para utilidades y pruebas."""
+    if seconds:
+        clip = AudioClip(
+            clip.samples[: int(seconds * clip.samplerate)],
+            clip.samplerate,
+        )
+    attempts = _output_attempts(clip, device_index)
+    last_error: Exception | None = None
+    for device, rate, channels in attempts:
+        try:
+            samples = _prepare_samples(clip, rate, channels)
+            with sd.OutputStream(
+                device=device,
+                samplerate=rate,
+                channels=channels,
+                dtype="float32",
+            ) as stream:
+                stream.write(samples)
+            time.sleep(0.02)
+            return
+        except Exception as exc:
+            last_error = exc
+    if len(clip.samples) == 0:
+        return
+    raise RuntimeError(last_error or "No hay una salida de audio compatible.")

@@ -88,6 +88,9 @@ class AssistantController(QObject):
         self._wake_connect(self.wake)
         self.player.finished.connect(self._on_player_finished)
         self.player.failed.connect(self._on_player_failed)
+        self.player.warning.connect(
+            lambda message: self.hud.add_message("system", message)
+        )
         self.telemetry.updated.connect(self._on_telemetry)
         self._brain_ok.connect(self._on_brain_ok)
         self._brain_error.connect(self._on_brain_error)
@@ -382,7 +385,8 @@ class AssistantController(QObject):
 
     def _on_player_failed(self, message: str) -> None:
         if self._player_ctx == "speech":
-            self._on_tts_error(self._generation, message)
+            self._show_error(message)
+            self._play_chime("error")
         self._player_ctx = None
 
     # ------------------------------------------------------------------ Text
