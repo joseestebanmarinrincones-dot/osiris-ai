@@ -1,0 +1,35 @@
+MIT License
+
+Copyright (c) 2026 joseestebanmarinrincones-dot
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+---
+
+El código de Osiris es MIT. Los siguientes elementos NO son propiedad del
+proyecto y mantienen sus propias licencias y condiciones:
+
+- Kasane Teto es un personaje de TWIN DRILL. Su voz, nombre e imagen pertenecen
+  a sus creadores. Osiris no está afiliado ni respaldado por TWIN DRILL.
+- Los modelos de voz de Fish Audio son modelos subidos por la comunidad. Su uso
+  se rige por las condiciones de Fish Audio y de los derechos de la voz original.
+- Microsoft Edge TTS es un servicio de Microsoft. Osiris usa su endpoint público
+  de forma no oficial y gratuita; puede cambiar o dejar de funcionar.
+- Vosk (Apache 2.0), Qt/PySide6 (LGPL), OpenCode, Gemini, psutil, miniaudio,
+  sounddevice, Edge TTS y Fish Audio tienen sus propias licencias.
