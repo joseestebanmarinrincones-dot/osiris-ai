@@ -81,12 +81,6 @@ class OsirisApp:
                 self.hud.show_hud()
             else:
                 self.hud.hide()
-                self.tray.showMessage(
-                    "Osiris en línea",
-                    f"Estoy en segundo plano. Di «{self.settings.wake_word}» para activarme.",
-                    QSystemTrayIcon.MessageIcon.Information,
-                    3500,
-                )
         else:
             log.info("Smoke test: interfaz creada.")
             self.hud.show()
@@ -273,13 +267,12 @@ class OsirisApp:
     def open_settings(self, initial_tab: int = 0) -> None:
         if self.smoke_test:
             return
-        if not self.hud.isVisible():
-            self.show_hud()
         if self._settings_dialog is not None:
             self._settings_dialog.raise_()
             self._settings_dialog.activateWindow()
             return
-        dialog = SettingsDialog(self.controller, initial_tab=initial_tab, parent=self.hud)
+        parent = self.hud if self.hud.isVisible() else None
+        dialog = SettingsDialog(self.controller, initial_tab=initial_tab, parent=parent)
         dialog.updates_requested.connect(lambda: self.check_updates(manual=True))
         dialog.finished.connect(self._settings_closed)
         self._settings_dialog = dialog
@@ -290,7 +283,9 @@ class OsirisApp:
     def _dialog_parent(self):
         if self._settings_dialog is not None:
             return self._settings_dialog
-        return self.hud
+        if self.hud.isVisible():
+            return self.hud
+        return None
 
     def _settings_closed(self, result: int) -> None:
         self._settings_dialog = None
@@ -319,7 +314,6 @@ class OsirisApp:
                 "PRIMER ARRANQUE · Conecta tu cerebro (Gemini u OpenCode) y elige tu voz. "
                 "La voz Teto aproximada funciona sin claves; para la Teto real añade Fish Audio.",
             )
-            self.show_hud()
             QTimer.singleShot(900, lambda: self.open_settings(2))
         elif not self.settings.is_llm_configured():
             self.hud.add_message(

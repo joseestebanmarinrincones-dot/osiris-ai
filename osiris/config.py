@@ -14,6 +14,7 @@ from .paths import settings_path
 DEFAULT_FISH_MODEL = "0118a35dcb604837abe7961a43e13ba8"
 DEFAULT_EDGE_VOICE = "es-MX-DaliaNeural"
 DEFAULT_GEMINI_MODEL = "gemini-2.5-flash"
+CONFIG_REVISION = 2
 
 
 @dataclass
@@ -54,10 +55,11 @@ class Settings:
     # Comportamiento
     mute_tts: bool = False
     auto_update: bool = True
-    start_minimized: bool = False
-    start_with_windows: bool = False
+    start_minimized: bool = True
+    start_with_windows: bool = True
     always_on_top: bool = True
     onboarded: bool = False
+    config_revision: int = CONFIG_REVISION
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -83,6 +85,7 @@ class Settings:
         if self.fish_tts_model not in {"s3-pro-free", "s3-pro"}:
             self.fish_tts_model = "s3-pro-free"
         self.max_history = max(1, min(20, int(self.max_history or 6)))
+        self.config_revision = CONFIG_REVISION
         self.sapi_rate = max(-10, min(10, int(self.sapi_rate or 0)))
         self.wake_word = (self.wake_word or "osiris").strip().lower()
 
@@ -104,6 +107,21 @@ def load_settings(path: Path | None = None) -> Settings:
     try:
         data = json.loads(target.read_text(encoding="utf-8"))
         settings = Settings.from_dict(data)
+        raw_revision = 0
+        try:
+            raw_revision = int(data.get("config_revision", 0))
+        except (TypeError, ValueError):
+            raw_revision = 0
+        if raw_revision < CONFIG_REVISION:
+            # Migración 1.0.x -> 1.0.1: inicio con Windows y HUD solo al despertar.
+            settings.start_with_windows = True
+            settings.start_minimized = True
+            settings.config_revision = CONFIG_REVISION
+            settings.validate()
+            try:
+                save_settings(settings, target)
+            except Exception:
+                pass
         settings.validate()
         return settings
     except Exception:

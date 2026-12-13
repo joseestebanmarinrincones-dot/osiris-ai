@@ -51,8 +51,8 @@ respuesta en pantalla.
   Windows y todas las APIs de audio.
 - **Cerebro elegible**: Google Gemini (entiende el audio de la pregunta) u
   OpenCode CLI (local, usando la transcripción).
-- **Segundo plano**: se oculta en la bandeja, opción de arrancar con Windows y
-  atajo desde el icono.
+- **Segundo plano**: se oculta en la bandeja, arranca con Windows y permanece
+  oculto hasta que lo llames por su nombre.
 - **Actualizaciones automáticas** desde GitHub Releases para todos tus amigos.
 - **Sin claves en el repositorio**: cada persona usa las suyas.
 
@@ -76,6 +76,25 @@ respuesta en pantalla.
    [Fish Audio](https://fish.audio/account/api-keys).
 6. Guarda y di **«Osiris»**. La primera vez se descarga el modelo de voz local
    (unos 40 MB; el modelo «preciso» pesa 1,4 GB).
+
+### Arranque con Windows y HUD solo al despertar
+
+Por defecto, al arrancar por primera vez Osiris **se registra en el inicio de
+Windows** (`HKCU\Software\Microsoft\Windows\CurrentVersion\Run`) y **arranca
+oculto en la bandeja**. La ventana HUD no aparece al iniciar sesión: se muestra
+cuando dices **«Osiris»** al micrófono. También puedes abrirla con el icono de
+la bandeja o con **Mostrar a Osiris**.
+
+En el primer arranque se abre solo el panel de **Ajustes** para que configures
+las claves y la voz; el HUD permanece oculto hasta que lo llames. Después de
+responder, el HUD sigue visible hasta que lo ocultes con `Esc` o con la X; la
+app continúa escuchando en la bandeja.
+
+Puedes desactivar el inicio automático en **Ajustes → General**, desmarcando
+**Iniciar con Windows**, y elegir si quieres ver el HUD al abrir el programa
+desmarcando **Iniciar oculto en la bandeja**. Guarda `Osiris.exe` en una carpeta
+fija: el inicio automático apunta a esa ruta. Si mueves el ejecutable, ábrelo
+una vez desde la nueva ubicación para que se actualice el registro.
 
 La app se queda en la bandeja. Si cierras la ventana, sigue escuchando. Para
 salir de verdad: clic derecho en el icono → **Salir de Osiris**.
@@ -176,8 +195,8 @@ Osiris se activa.
 
 Opciones de **Ajustes → General**:
 
-- iniciar oculto en la bandeja,
-- iniciar con Windows,
+- iniciar oculto en la bandeja (activado por defecto),
+- iniciar con Windows (activado por defecto),
 - siempre visible,
 - silenciar la voz,
 - comprobar actualizaciones automáticamente,

@@ -83,6 +83,7 @@ class AssistantController(QObject):
         self._shutting_down = False
         self.latest_telemetry: TelemetrySnapshot | None = None
         self._pending_user_text = ""
+        self._wake_retry_count = 0
 
         self._wake_connect(self.wake)
         self.player.finished.connect(self._on_player_finished)
@@ -173,14 +174,15 @@ class AssistantController(QObject):
             if not self._shutting_down:
                 self.wake.resume()
 
-    def _show_error(self, message: str, speak: bool = False) -> None:
+    def _show_error(self, message: str, notify: bool = True) -> None:
         log.warning("%s", message)
         self.hud.add_error(message)
         self._set_state("error")
         if not self._shutting_down:
             self.wake.resume()
         QTimer.singleShot(6000, self._recover_from_error)
-        self.notification.emit("Osiris", message)
+        if notify:
+            self.notification.emit("Osiris", message)
 
     # ------------------------------------------------------------------- Wake
     def _on_wake(self) -> None:
@@ -197,6 +199,8 @@ class AssistantController(QObject):
 
     def _on_wake_status(self, text: str) -> None:
         if text in {"En espera", "Detenido"}:
+            if text == "En espera":
+                self._wake_retry_count = 0
             self.hud.reset_status()
             return
         if self._state in {"idle", "error", "listening"}:
@@ -208,7 +212,24 @@ class AssistantController(QObject):
             self.hud.set_status(f"{message}{suffix}")
 
     def _on_wake_error(self, message: str) -> None:
-        self._show_error(message)
+        first = self._wake_retry_count == 0
+        self._wake_retry_count += 1
+        self._show_error(message, notify=first)
+        if self._wake_retry_count <= 3 and not self._shutting_down:
+            log.info("Reintentando el micrófono en 10 segundos (%s/3)", self._wake_retry_count)
+            QTimer.singleShot(10000, self._retry_wake)
+
+    def _retry_wake(self) -> None:
+        if self._shutting_down or self._state in {"thinking", "speaking"}:
+            if not self._shutting_down:
+                QTimer.singleShot(5000, self._retry_wake)
+            return
+        if not self.wake.running:
+            log.info("Reintentando abrir el micrófono…")
+            try:
+                self.wake.start()
+            except Exception as exc:
+                log.warning("No pude reintentar el micrófono: %s", exc)
 
     def _on_question(self, text: str, wav: bytes) -> None:
         if self._shutting_down:
@@ -235,6 +256,7 @@ class AssistantController(QObject):
     def listen_now(self) -> None:
         if self._shutting_down:
             return
+        self._wake_retry_count = 0
         if self._state in {"thinking", "speaking"}:
             self._cancel_current()
         self.hud.show_hud()

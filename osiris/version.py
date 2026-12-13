@@ -1,5 +1,5 @@
 APP_NAME = "Osiris"
-VERSION = "1.0.0"
+VERSION = "1.0.1"
 
 GITHUB_OWNER = "joseestebanmarinrincones-dot"
 GITHUB_REPO_NAME = "osiris-ai"

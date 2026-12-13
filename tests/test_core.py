@@ -74,7 +74,31 @@ def test_config_roundtrip(tmp_path: Path):
     assert loaded.assistant_name == "Osiris"
     assert loaded.edge_voice == "es-MX-DaliaNeural"
     assert loaded.onboarded is True
+    assert loaded.start_with_windows is True
+    assert loaded.start_minimized is True
+    assert loaded.config_revision == 2
     assert json.loads(path.read_text(encoding="utf-8"))["gemini_api_key"] == "secreto"
+
+
+def test_config_migration_enables_hidden_start(tmp_path: Path):
+    path = tmp_path / "settings.json"
+    path.write_text(
+        json.dumps(
+            {
+                "assistant_name": "Osiris",
+                "onboarded": True,
+                "start_with_windows": False,
+                "start_minimized": False,
+            }
+        ),
+        encoding="utf-8",
+    )
+    loaded = load_settings(path)
+    assert loaded.start_with_windows is True
+    assert loaded.start_minimized is True
+    assert loaded.config_revision == 2
+    migrated = json.loads(path.read_text(encoding="utf-8"))
+    assert migrated["config_revision"] == 2
 
 
 def test_version_compare():
